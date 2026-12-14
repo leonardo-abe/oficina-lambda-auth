@@ -86,14 +86,14 @@ locals {
   rotas_publicas_api = ["GET /health", "GET /docs", "GET /openapi.json", "POST /api/v1/auth/login"]
 }
 
-resource "aws_apigatewayv2_route" "auth_cpf" {
+resource "aws_apigatewayv2_route" "auth_cpf" { # NOSONAR: login por CPF é público por definição; protegido por throttling
   #checkov:skip=CKV_AWS_309:rota de login por CPF é pública por definição
   api_id    = aws_apigatewayv2_api.this.id
   route_key = "POST /auth"
   target    = "integrations/${aws_apigatewayv2_integration.auth_cpf.id}"
 }
 
-resource "aws_apigatewayv2_route" "publica" {
+resource "aws_apigatewayv2_route" "publica" { # NOSONAR: healthcheck, Swagger e login de funcionário são públicos por definição
   #checkov:skip=CKV_AWS_309:healthcheck, documentação e login de funcionário são públicos por definição
   for_each = toset(local.rotas_publicas_api)
 
@@ -114,9 +114,9 @@ resource "aws_apigatewayv2_route" "protegida" {
 
 resource "aws_cloudwatch_log_group" "acesso" {
   #checkov:skip=CKV_AWS_158:logs de acesso sem PII sensível; criptografia padrão do CloudWatch
-  #checkov:skip=CKV_AWS_338:retenção curta de propósito (lab)
+  #checkov:skip=CKV_AWS_338:30 dias bastam para o lab; os logs também vão para o Datadog
   name              = "/aws/apigateway/oficina-${local.sufixo}"
-  retention_in_days = 7
+  retention_in_days = 30
 }
 
 resource "aws_apigatewayv2_stage" "default" {

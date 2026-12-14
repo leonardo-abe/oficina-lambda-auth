@@ -26,7 +26,7 @@ for f in "${FUNCTIONS[@]}"; do
 done
 
 # CAs do RDS: a auth-cpf conecta ao banco com TLS verificando o certificado
-curl -fsSL "$RDS_CA_URL" -o "$BUILD/auth_cpf/rds-ca-bundle.pem"
+curl -fsSL --proto "=https" --tlsv1.2 "$RDS_CA_URL" -o "$BUILD/auth_cpf/rds-ca-bundle.pem"
 
 find "$BUILD" -name "__pycache__" -type d -prune -exec rm -rf {} +
 rm -rf "$BUILD/_deps" "$BUILD/requirements.txt"

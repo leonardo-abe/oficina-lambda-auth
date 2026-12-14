@@ -46,7 +46,7 @@ def _processar(registro: dict[str, Any], remetente: str) -> None:
         email = montar_email(evento)
     except EventoInvalidoError as erro:
         registrar_metrica(METRICA_NOTIFICACOES, tags=[f"tipo:{tipo}", "resultado:descartada"])
-        logger.error("evento_invalido", extra={**contexto, "motivo": str(erro)})
+        logger.exception("evento_invalido", extra={**contexto, "motivo": str(erro)})
         return
 
     if not remetente:

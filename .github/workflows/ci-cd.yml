@@ -41,13 +41,13 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
 
       - name: Dependências
-        run: uv sync --frozen
+        run: uv sync --frozen --no-build
 
       - name: Lint (ruff)
-        run: uv run ruff check src tests
+        run: uv run --frozen --no-build ruff check src tests
 
       - name: Testes (cobertura mínima 90%)
-        run: uv run pytest --cov-report=xml
+        run: uv run --frozen --no-build pytest --cov-report=xml
 
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
@@ -129,17 +129,15 @@ jobs:
         if: env.ACAO != 'destroy-rede'
         working-directory: terraform/ambiente
         run: |
-          export TF_VAR_ambiente="$AMBIENTE"
-          TF_VAR_versao="${GITHUB_SHA::7}"
-          export TF_VAR_versao
+          VARS=(-var "ambiente=${AMBIENTE}" -var "versao=${GITHUB_SHA::7}")
           terraform init \
             -backend-config="bucket=${BUCKET}" \
             -backend-config="key=oficina-lambda-auth/${AMBIENTE}.tfstate" \
             -backend-config="region=${AWS_REGION}"
           if [ "$ACAO" = "destroy" ]; then
-            terraform destroy -auto-approve -lock-timeout=5m
+            terraform destroy -auto-approve -lock-timeout=5m "${VARS[@]}"
           else
-            terraform apply -auto-approve -lock-timeout=5m
+            terraform apply -auto-approve -lock-timeout=5m "${VARS[@]}"
             echo "GATEWAY_URL=$(terraform output -raw gateway_url)" >> "$GITHUB_ENV"
           fi
 

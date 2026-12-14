@@ -58,11 +58,11 @@ data "archive_file" "function" {
 
 resource "aws_cloudwatch_log_group" "function" {
   #checkov:skip=CKV_AWS_158:logs sem PII sensível; criptografia padrão do CloudWatch
-  #checkov:skip=CKV_AWS_338:retenção curta de propósito (lab); os logs também vão para o Datadog
+  #checkov:skip=CKV_AWS_338:30 dias bastam para o lab; os logs também vão para o Datadog
   for_each = local.functions
 
   name              = "/aws/lambda/oficina-${each.key}-${local.sufixo}"
-  retention_in_days = 7
+  retention_in_days = 30
 }
 
 resource "aws_lambda_function" "this" {

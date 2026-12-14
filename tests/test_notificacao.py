@@ -109,8 +109,10 @@ def test_falha_no_envio_propaga_para_o_sns_tentar_de_novo(monkeypatch):
 
     monkeypatch.setattr(notificacao, "_cliente_ses", lambda: SesComFalha())
 
+    evento = _sns(_evento_api())
+
     with pytest.raises(RuntimeError):
-        notificacao.handler(_sns(_evento_api()))
+        notificacao.handler(evento)
 
 
 def test_sem_registros():
