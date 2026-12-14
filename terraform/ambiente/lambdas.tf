@@ -20,7 +20,7 @@ locals {
       handler   = "auth_cpf.handler.handler"
       descricao = "POST /auth: valida o CPF, confere o cliente no banco e emite o JWT"
       na_vpc    = true
-      timeout   = 10
+      timeout   = 15
       ambiente_extra = {
         DB_PARAM_PREFIX       = "/oficina/${var.ambiente}/db"
         JWT_SECRET_PARAM      = aws_ssm_parameter.jwt_secret.name
@@ -31,7 +31,7 @@ locals {
       handler   = "authorizer.handler.handler"
       descricao = "Lambda authorizer do API Gateway: valida o JWT das rotas protegidas"
       na_vpc    = false
-      timeout   = 5
+      timeout   = 10
       ambiente_extra = {
         JWT_SECRET_PARAM = aws_ssm_parameter.jwt_secret.name
       }
@@ -82,7 +82,9 @@ resource "aws_lambda_function" "this" {
   filename         = data.archive_file.function[each.key].output_path
   source_code_hash = data.archive_file.function[each.key].output_base64sha256
   timeout          = each.value.timeout
-  memory_size      = 256
+  # 512 MB: a CPU da Lambda é proporcional à memória; com 256 MB a partida a frio
+  # (ddtrace + leitura do SSM) passava de 5 s e o authorizer estourava o timeout.
+  memory_size = 512
 
   # a layer do Datadog envolve o handler real (DD_LAMBDA_HANDLER) para gerar traces
   handler = "datadog_lambda.handler.handler"
