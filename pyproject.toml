@@ -1,0 +1,36 @@
+[project]
+name = "oficina-lambda-auth"
+version = "1.0.0"
+description = "Functions serverless do projeto oficina: autenticação por CPF, Lambda authorizer e notificação do cliente"
+requires-python = ">=3.13"
+dependencies = [
+    "pg8000>=1.31",
+    "pyjwt>=2.10",
+]
+
+[dependency-groups]
+dev = [
+    "boto3>=1.35",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--cov=src --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
