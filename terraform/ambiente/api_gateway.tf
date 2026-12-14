@@ -1,11 +1,12 @@
 # API Gateway HTTP API: ponto de entrada único do sistema.
 #
-#   POST /auth                  -> Function auth-cpf (público)
+#   POST /auth/cliente          -> Function auth-cpf (público: login do cliente por CPF)
+#   POST /auth/funcionario      -> Function auth-funcionario (público: login por e-mail e senha)
 #   GET  /health                -> API (público: healthcheck e Synthetic test)
 #   GET  /docs, /openapi.json   -> API (público: Swagger)
-#   POST /api/v1/auth/login     -> API (público: login de funcionário)
 #   ANY  /api/{proxy+}          -> API, só com JWT válido (Lambda authorizer)
 #
+# Todo token é emitido pelas Functions de login; a API só valida.
 # A API fica atrás de um NLB interno, criado pelo Service do oficina-app; o gateway
 # chega nele por VPC Link.
 
@@ -41,10 +42,20 @@ resource "aws_apigatewayv2_vpc_link" "this" {
 
 # --- integrações -----------------------------------------------------------
 
-resource "aws_apigatewayv2_integration" "auth_cpf" {
+locals {
+  # rota de login -> Function que a atende
+  rotas_login = {
+    "POST /auth/cliente"     = "auth-cpf"
+    "POST /auth/funcionario" = "auth-funcionario"
+  }
+}
+
+resource "aws_apigatewayv2_integration" "login" {
+  for_each = toset(values(local.rotas_login))
+
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = aws_lambda_function.this["auth-cpf"].invoke_arn
+  integration_uri        = aws_lambda_function.this[each.key].invoke_arn
   payload_format_version = "2.0"
 }
 
@@ -83,18 +94,20 @@ resource "aws_apigatewayv2_authorizer" "jwt" {
 # --- rotas -----------------------------------------------------------------
 
 locals {
-  rotas_publicas_api = ["GET /health", "GET /docs", "GET /openapi.json", "POST /api/v1/auth/login"]
+  rotas_publicas_api = ["GET /health", "GET /docs", "GET /openapi.json"]
 }
 
-resource "aws_apigatewayv2_route" "auth_cpf" { # NOSONAR: login por CPF é público por definição; protegido por throttling
-  #checkov:skip=CKV_AWS_309:rota de login por CPF é pública por definição
+resource "aws_apigatewayv2_route" "login" { # NOSONAR: rotas de login são públicas por definição; protegidas por throttling
+  #checkov:skip=CKV_AWS_309:rotas de login são públicas por definição
+  for_each = local.rotas_login
+
   api_id    = aws_apigatewayv2_api.this.id
-  route_key = "POST /auth"
-  target    = "integrations/${aws_apigatewayv2_integration.auth_cpf.id}"
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.login[each.value].id}"
 }
 
-resource "aws_apigatewayv2_route" "publica" { # NOSONAR: healthcheck, Swagger e login de funcionário são públicos por definição
-  #checkov:skip=CKV_AWS_309:healthcheck, documentação e login de funcionário são públicos por definição
+resource "aws_apigatewayv2_route" "publica" { # NOSONAR: healthcheck e Swagger são públicos por definição
+  #checkov:skip=CKV_AWS_309:healthcheck e documentação são públicos por definição
   for_each = toset(local.rotas_publicas_api)
 
   api_id    = aws_apigatewayv2_api.this.id
@@ -129,11 +142,14 @@ resource "aws_apigatewayv2_stage" "default" {
     throttling_rate_limit  = 50
   }
 
-  # login por CPF: limite menor contra força bruta
-  route_settings {
-    route_key              = aws_apigatewayv2_route.auth_cpf.route_key
-    throttling_burst_limit = 10
-    throttling_rate_limit  = 5
+  # rotas de login: limite menor contra força bruta
+  dynamic "route_settings" {
+    for_each = aws_apigatewayv2_route.login
+    content {
+      route_key              = route_settings.value.route_key
+      throttling_burst_limit = 10
+      throttling_rate_limit  = 5
+    }
   }
 
   access_log_settings {
@@ -153,12 +169,15 @@ resource "aws_apigatewayv2_stage" "default" {
   }
 }
 
-resource "aws_lambda_permission" "apigw_auth_cpf" {
+resource "aws_lambda_permission" "apigw_login" {
+  for_each = local.rotas_login
+
   statement_id  = "AllowApiGatewayInvoke"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.this["auth-cpf"].function_name
+  function_name = aws_lambda_function.this[each.value].function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*/auth"
+  # "POST /auth/cliente" -> .../*/POST/auth/cliente
+  source_arn = "${aws_apigatewayv2_api.this.execution_arn}/*/${replace(each.key, " ", "")}"
 }
 
 resource "aws_lambda_permission" "apigw_authorizer" {

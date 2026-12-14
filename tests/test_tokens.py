@@ -73,3 +73,16 @@ def test_extrair_bearer_recusa(cabecalho):
 def test_extrair_bearer_aceita_maiusculas_e_minusculas():
     assert tokens.extrair_bearer("bearer abc.def.ghi") == "abc.def.ghi"
     assert tokens.extrair_bearer("Bearer abc.def.ghi") == "abc.def.ghi"
+
+
+def test_token_de_funcionario_leva_o_perfil_do_usuario():
+    token = tokens.emitir_token_funcionario(5, "MECANICO", SEGREDO, 30)
+
+    claims = tokens.validar_token(token, SEGREDO)
+    assert claims["sub"] == "5"
+    assert claims["perfil"] == "MECANICO"
+
+
+def test_token_de_funcionario_recusa_perfil_desconhecido():
+    with pytest.raises(ValueError):
+        tokens.emitir_token_funcionario(5, "CLIENTE", SEGREDO, 30)

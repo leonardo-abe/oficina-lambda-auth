@@ -159,7 +159,8 @@ jobs:
             sleep 10
           done
           checar 200 "$URL/health"
-          checar 400 -X POST "$URL/auth" -H 'Content-Type: application/json' -d '{"cpf":"123"}'
+          checar 400 -X POST "$URL/auth/cliente" -H 'Content-Type: application/json' -d '{"cpf":"123"}'
+          checar 400 -X POST "$URL/auth/funcionario" -H 'Content-Type: application/json' -d '{}'
           checar 401 "$URL/api/v1/ordens-servico/minhas"
 
       - name: Resumo
@@ -171,6 +172,7 @@ jobs:
             echo "| | |"
             echo "|---|---|"
             echo "| API Gateway | ${GATEWAY_URL} |"
-            echo "| Login do cliente | \`POST ${GATEWAY_URL%/}/auth\` |"
+            echo "| Login do cliente | \`POST ${GATEWAY_URL%/}/auth/cliente\` |"
+            echo "| Login do funcionário | \`POST ${GATEWAY_URL%/}/auth/funcionario\` |"
             echo "| Swagger | ${GATEWAY_URL%/}/docs |"
           } >> "$GITHUB_STEP_SUMMARY"
