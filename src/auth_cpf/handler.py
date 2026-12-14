@@ -1,4 +1,4 @@
-"""POST /auth — autenticação do cliente por CPF.
+"""POST /auth/cliente — autenticação do cliente por CPF.
 
 1. Valida o CPF (formato e dígitos verificadores)          -> 400 se inválido
 2. Busca o cliente no banco e confere se está ativo         -> 401 se não existe ou inativo
@@ -24,7 +24,7 @@ MENSAGEM_NAO_AUTORIZADO = "CPF não autorizado"
 
 
 def _registrar(resultado: str, req_id: str | None, status: int) -> None:
-    registrar_metrica(METRICA_TENTATIVAS, tags=[f"resultado:{resultado}"])
+    registrar_metrica(METRICA_TENTATIVAS, tags=["tipo:cliente", f"resultado:{resultado}"])
     logger.info(
         "autenticacao_cpf",
         extra={"resultado": resultado, "request_id": req_id, "http.status_code": status},

@@ -2,6 +2,8 @@ import pg8000
 import pytest
 
 from auth_cpf import repositorio
+from auth_funcionario import repositorio as repositorio_funcionario
+from comum import banco
 
 
 class ConexaoFalsa:
@@ -27,8 +29,8 @@ def conexoes(monkeypatch):
         criadas.append(conexao)
         return conexao
 
-    monkeypatch.setattr(repositorio, "_conexao", None)
-    monkeypatch.setattr(repositorio, "_conectar", conectar)
+    monkeypatch.setattr(banco, "_conexao", None)
+    monkeypatch.setattr(banco, "_conectar", conectar)
     return fila, criadas
 
 
@@ -70,7 +72,7 @@ def test_desiste_apos_segunda_falha(conexoes):
 
     with pytest.raises(OSError):
         repositorio.buscar_cliente_por_documento("52998224725")
-    assert repositorio._conexao is None
+    assert banco._conexao is None
 
 
 def test_conectar_usa_parametros_do_ssm_e_tls(monkeypatch, tmp_path):
@@ -79,7 +81,7 @@ def test_conectar_usa_parametros_do_ssm_e_tls(monkeypatch, tmp_path):
     bundle.write_text("")
     monkeypatch.setenv("DB_CA_BUNDLE", str(bundle))
     monkeypatch.setattr(
-        repositorio,
+        banco,
         "parametros_por_caminho",
         lambda caminho: {
             "host": "db.local",
@@ -89,12 +91,33 @@ def test_conectar_usa_parametros_do_ssm_e_tls(monkeypatch, tmp_path):
             "password": "senha",
         },
     )
-    monkeypatch.setattr(repositorio.ssl, "create_default_context", lambda cafile: f"ctx:{cafile}")
+    monkeypatch.setattr(banco.ssl, "create_default_context", lambda cafile: f"ctx:{cafile}")
     monkeypatch.setattr(
-        repositorio.pg8000.native, "Connection", lambda **kwargs: capturado.update(kwargs) or "conn"
+        banco.pg8000.native, "Connection", lambda **kwargs: capturado.update(kwargs) or "conn"
     )
 
-    assert repositorio._conectar() == "conn"
+    assert banco._conectar() == "conn"
     assert capturado["host"] == "db.local"
     assert capturado["port"] == 5432
     assert capturado["ssl_context"] == f"ctx:{bundle}"
+
+
+def test_encontra_funcionario(conexoes):
+    fila, criadas = conexoes
+    fila.append(ConexaoFalsa([[[3, "$2b$hash", "ADMIN", True]]]))
+
+    usuario = repositorio_funcionario.buscar_usuario_por_email("admin@oficina.com")
+
+    assert usuario == repositorio_funcionario.UsuarioEncontrado(
+        id=3, senha_hash="$2b$hash", perfil="ADMIN", ativo=True
+    )
+    sql, params = criadas[0].consultas[0]
+    assert ":email" in sql  # parâmetro, nunca concatenação
+    assert params == {"email": "admin@oficina.com"}
+
+
+def test_funcionario_inexistente(conexoes):
+    fila, _ = conexoes
+    fila.append(ConexaoFalsa([[]]))
+
+    assert repositorio_funcionario.buscar_usuario_por_email("x@y.com") is None

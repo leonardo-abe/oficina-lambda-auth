@@ -18,7 +18,18 @@ locals {
   functions = {
     auth-cpf = {
       handler   = "auth_cpf.handler.handler"
-      descricao = "POST /auth: valida o CPF, confere o cliente no banco e emite o JWT"
+      descricao = "POST /auth/cliente: valida o CPF, confere o cliente no banco e emite o JWT"
+      na_vpc    = true
+      timeout   = 15
+      ambiente_extra = {
+        DB_PARAM_PREFIX       = "/oficina/${var.ambiente}/db"
+        JWT_SECRET_PARAM      = aws_ssm_parameter.jwt_secret.name
+        JWT_EXPIRACAO_MINUTOS = tostring(var.jwt_expiracao_minutos)
+      }
+    }
+    auth-funcionario = {
+      handler   = "auth_funcionario.handler.handler"
+      descricao = "POST /auth/funcionario: confere e-mail e senha do funcionário no banco e emite o JWT"
       na_vpc    = true
       timeout   = 15
       ambiente_extra = {
@@ -69,7 +80,7 @@ resource "aws_lambda_function" "this" {
   #checkov:skip=CKV_AWS_50:tracing feito pelo Datadog APM (layer + extensão), não pelo X-Ray
   #checkov:skip=CKV_AWS_115:sem limite de concorrência reservada; o API Gateway limita a taxa
   #checkov:skip=CKV_AWS_116:falhas de notificação são reprocessadas pelo SNS e alertadas no Datadog
-  #checkov:skip=CKV_AWS_117:só a auth-cpf precisa da VPC (RDS); as demais não acessam recursos privados
+  #checkov:skip=CKV_AWS_117:só as Functions de login precisam da VPC (RDS); as demais não acessam recursos privados
   #checkov:skip=CKV_AWS_173:variáveis de ambiente sem segredo (segredos vêm do SSM em runtime), exceto a API key do Datadog, só de ingestão
   #checkov:skip=CKV_AWS_272:assinatura de código fora do escopo do lab
   for_each = local.functions

@@ -6,7 +6,7 @@ set -euo pipefail
 
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 BUILD="$RAIZ/build"
-FUNCTIONS=(auth_cpf authorizer notificacao)
+FUNCTIONS=(auth_cpf auth_funcionario authorizer notificacao)
 RDS_CA_URL="https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem"
 
 rm -rf "$BUILD"
@@ -25,8 +25,9 @@ for f in "${FUNCTIONS[@]}"; do
   cp -R "$RAIZ/src/comum" "$RAIZ/src/$f" "$BUILD/$f/"
 done
 
-# CAs do RDS: a auth-cpf conecta ao banco com TLS verificando o certificado
+# CAs do RDS: as Functions de login conectam ao banco com TLS verificando o certificado
 curl -fsSL --proto "=https" --tlsv1.2 "$RDS_CA_URL" -o "$BUILD/auth_cpf/rds-ca-bundle.pem"
+cp "$BUILD/auth_cpf/rds-ca-bundle.pem" "$BUILD/auth_funcionario/rds-ca-bundle.pem"
 
 find "$BUILD" -name "__pycache__" -type d -prune -exec rm -rf {} +
 rm -rf "$BUILD/_deps" "$BUILD/requirements.txt"
