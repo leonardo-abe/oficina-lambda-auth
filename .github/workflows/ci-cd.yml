@@ -83,6 +83,7 @@ jobs:
       TF_VAR_datadog_api_key: ${{ secrets.DATADOG_API_KEY }}
       TF_VAR_datadog_site: ${{ vars.DATADOG_SITE || 'datadoghq.com' }}
       TF_VAR_email_remetente: ${{ vars.EMAIL_REMETENTE }}
+      TF_VAR_email_notificacao: ${{ vars.EMAIL_NOTIFICACAO }}
     steps:
       - name: Produção só a partir da main
         if: env.AMBIENTE == 'prod' && github.ref_name != 'main'
