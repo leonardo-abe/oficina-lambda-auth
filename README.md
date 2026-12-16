@@ -133,9 +133,17 @@ vira o identificador de correlação nos logs da API.
 
 A API publica no SNS um evento por mudança de status (`ORCAMENTO_GERADO` ou
 `STATUS_ALTERADO`) e não espera o envio. A Function monta o e-mail (itens e total do
-orçamento, ou o novo status) e envia pelo SES. Sem remetente configurado
-(`EMAIL_REMETENTE`), ela registra a notificação no log. Falha no envio volta para o SNS,
-que tenta de novo, e aparece na métrica.
+orçamento, ou o novo status) e entrega pelo primeiro canal configurado:
+
+1. **SES** (`EMAIL_REMETENTE`): e-mail direto para o endereço do cliente.
+2. **Tópico SNS de e-mail** (`EMAIL_NOTIFICACAO`): a Function publica o e-mail já
+   formatado no tópico `oficina-emails-<ambiente>`, e o SNS entrega na caixa assinante.
+   É o canal usado no AWS Academy, que bloqueia o SES. O endereço precisa confirmar a
+   assinatura pelo link que a AWS envia.
+3. **Nenhum**: a notificação fica registrada no log.
+
+Falha no envio volta para o SNS, que tenta de novo, e aparece na métrica
+`oficina.notificacao.enviadas` (tags `canal` e `resultado`).
 
 ## O que é criado
 
@@ -155,6 +163,7 @@ que tenta de novo, e aparece na métrica.
 | API Gateway HTTP API | Rotas acima, authorizer, VPC Link, logs de acesso em JSON, limite de requisições |
 | SNS `oficina-notificacoes-<ambiente>` | Criptografado; a Function de notificação é assinante |
 | SES | Identidade do remetente, quando `EMAIL_REMETENTE` está definido |
+| SNS `oficina-emails-<ambiente>` | Tópico e assinatura de e-mail, quando `EMAIL_NOTIFICACAO` está definido |
 | SSM | `/oficina/<ambiente>/auth/jwt_secret` (SecureString), `/sns/topic_arn`, `/api/gateway_url` |
 
 ## Integração com os outros repositórios
@@ -243,6 +252,7 @@ automático só roda com a variável `DEPLOY_HABILITADO=true`.
 | Secret dos environments `homolog` e `production` | `JWT_SECRET_KEY` | **Mesmo valor** do environment correspondente no oficina-app |
 | Variável | `DATADOG_SITE` | Padrão `datadoghq.com` |
 | Variável | `EMAIL_REMETENTE` | Opcional: remetente verificado no SES |
+| Variável | `EMAIL_NOTIFICACAO` | Opcional: caixa que recebe os e-mails pelo tópico SNS (contas sem SES) |
 | Variável | `DEPLOY_HABILITADO` | `true` para o pipeline aplicar na AWS |
 
 ## Segurança
