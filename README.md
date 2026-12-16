@@ -30,7 +30,7 @@ fora da API, de forma assíncrona.
 ## Tecnologias
 
 - Python 3.13 (AWS Lambda), PyJWT, bcrypt, pg8000 (PostgreSQL com TLS)
-- AWS API Gateway (HTTP API) com Lambda authorizer e VPC Link, SNS, SES, SSM Parameter Store
+- AWS API Gateway (HTTP API) com Lambda authorizer e VPC Link, SNS (eventos e e-mail), SSM Parameter Store; SES opcional
 - Terraform (state remoto no S3), GitHub Actions
 - Datadog Serverless (layer `datadog_lambda` + extensão): logs, métricas e traces
 - pytest, ruff, Checkov
@@ -57,7 +57,7 @@ flowchart LR
     Auth & AuthF & Authz -->|"segredos"| SSM["SSM Parameter Store"]
 
     API["oficina-api"] -->|"evento de OS"| SNS["SNS oficina-notificacoes"]
-    SNS --> Notif["λ notificacao"] -->|"e-mail"| SES["Amazon SES"]
+    SNS --> Notif["λ notificacao"] -->|"e-mail"| Emails["SNS oficina-emails\n(ou SES, se disponível)"]
 
     Auth & AuthF & Authz & Notif -.->|"logs, métricas, traces\n(via NAT)"| DD[("Datadog")]
 ```
@@ -201,14 +201,17 @@ uv run pytest            # 95 testes, cobertura mínima de 90% (atual: 100%)
 
 ## Testar no ambiente
 
-Com a URL do gateway (resumo do pipeline ou `/oficina/<ambiente>/api/gateway_url`):
+A URL do gateway sai do SSM (também aparece no resumo do pipeline), e a senha do admin é
+a do secret `SEED_ADMIN_SENHA` do environment no oficina-app, exportada antes em
+`SENHA_ADMIN`:
 
 ```bash
-URL=https://<id>.execute-api.us-east-1.amazonaws.com
+URL=$(aws ssm get-parameter --name /oficina/prod/api/gateway_url \
+  --query Parameter.Value --output text)
 
 # 1. login do funcionário (admin criado pelo seed do oficina-app)
 ADMIN=$(curl -s -X POST "$URL/auth/funcionario" -H 'Content-Type: application/json' \
-  -d '{"email":"admin@oficina.com.br","senha":"<senha do admin>"}' | jq -r .access_token)
+  -d "{\"email\":\"admin@oficina.com.br\",\"senha\":\"$SENHA_ADMIN\"}" | jq -r .access_token)
 
 # 2. admin cadastra um cliente
 curl -s -X POST "$URL/api/v1/clientes" -H "Authorization: Bearer $ADMIN" \
@@ -226,8 +229,8 @@ curl -s "$URL/api/v1/ordens-servico/minhas" -H "Authorization: Bearer $TOKEN"
 curl -i "$URL/api/v1/ordens-servico/minhas"
 ```
 
-O Swagger fica em `$URL/docs`, e a collection do Postman em
-[`docs/openapi.json`](https://github.com/leonardo-abe/oficina-app/blob/main/docs/openapi.json)
+O Swagger fica em `$URL/docs`. A collection do Postman com o fluxo completo está em
+[`docs/postman/oficina-fluxo-completo.postman_collection.json`](https://github.com/leonardo-abe/oficina-app/blob/main/docs/postman/oficina-fluxo-completo.postman_collection.json)
 do oficina-app.
 
 ## CI/CD
@@ -274,8 +277,9 @@ automático só roda com a variável `DEPLOY_HABILITADO=true`.
 - As Functions e o authorizer usam a `LabRole` (o lab não permite criar IAM roles).
 - O NAT Gateway cobra por hora enquanto existir: ao encerrar a sessão, destrua os dois
   ambientes e depois a rede (`destroy-rede`).
-- O SES começa em sandbox: remetente e destinatário precisam estar verificados. Para a
-  demonstração, use o mesmo e-mail verificado como remetente e como e-mail do cliente.
+- O AWS Academy bloqueia o SES (`ses:VerifyEmailIdentity` é negado). Por isso o e-mail
+  ao cliente sai pelo tópico SNS `oficina-emails-<ambiente>`: defina a variável
+  `EMAIL_NOTIFICACAO` e confirme a assinatura pelo link que a AWS envia para essa caixa.
 
 ## Colaboradores
 
