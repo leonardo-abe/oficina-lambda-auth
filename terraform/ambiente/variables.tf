@@ -55,6 +55,12 @@ variable "email_remetente" {
   default     = ""
 }
 
+variable "email_notificacao" {
+  description = "Caixa que assina o tópico SNS de e-mails (canal usado quando não há SES). Vazio: o tópico não é criado."
+  type        = string
+  default     = ""
+}
+
 variable "build_dir" {
   description = "Pasta com o código empacotado de cada Function (gerada por scripts/build.sh)."
   type        = string

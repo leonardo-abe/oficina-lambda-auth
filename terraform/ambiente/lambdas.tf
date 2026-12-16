@@ -53,7 +53,8 @@ locals {
       na_vpc    = false
       timeout   = 15
       ambiente_extra = {
-        EMAIL_REMETENTE = var.email_remetente
+        EMAIL_REMETENTE  = var.email_remetente
+        EMAILS_TOPIC_ARN = var.email_notificacao == "" ? "" : aws_sns_topic.emails[0].arn
       }
     }
   }

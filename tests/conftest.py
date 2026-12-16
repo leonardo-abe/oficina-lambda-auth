@@ -16,6 +16,7 @@ def ambiente(monkeypatch):
     monkeypatch.setenv("DB_PARAM_PREFIX", "/oficina/teste/db")
     monkeypatch.setenv("JWT_EXPIRACAO_MINUTOS", "60")
     monkeypatch.delenv("EMAIL_REMETENTE", raising=False)
+    monkeypatch.delenv("EMAILS_TOPIC_ARN", raising=False)
     monkeypatch.setattr(configuracao, "parametro", lambda nome: SEGREDO)
 
 
